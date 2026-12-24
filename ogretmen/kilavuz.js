@@ -1,4 +1,4 @@
-// portal/web/ogretmen – kilavuz.js – Sürüm 0.19.0 – 24.12.2026 – Hazırlayan: mindinanio
+// portal/web/ogretmen – kilavuz.js – Sürüm 0.20.0 – 24.12.2026 – Hazırlayan: mindinanio
 // Ana ekrana ekleme kılavuzu.
 // Başlarken kılavuzu — hem uygulamada (ilk açılış ve Ayarlar) hem de tek başına sayfada (kilavuz.html) kullanılır.
 // Yalnız sabit metin içerir; dışarıdan veri almaz, ağ isteği yapmaz.
@@ -98,7 +98,7 @@
         govde.appendChild(kur);
       }
       var ol = el('ol'); ADIM[p].forEach(function (h) { ol.appendChild(el('li', '', h)); }); govde.appendChild(ol);
-      if (p === 'ios') govde.appendChild(el('div', 'kt u', '<b>iPhone’da önemli:</b> Ana ekrandaki uygulama Safari’den ayrı çalışır. Okul kodunu ve kişisel kodunu <b>ana ekrandaki uygulamada</b> bir kez girmen gerekir. En rahatı, önce ana ekrana eklemek, kodları sonra oradan girmektir.'));
+      if (p === 'ios') govde.appendChild(el('div', 'kt u', '<b>iPhone’da önemli:</b> Ana ekrandaki uygulama Safari’den ayrı çalışır. Önce ana ekrana ekle.' + (window.OGR_AYAR && app_bagAnahtarli(OGR_AYAR.BAG) ? '' : ' Okul kodunu ve kişisel kodunu <b>ana ekrandaki uygulamada</b> bir kez girmen gerekir.')));
       else govde.appendChild(el('div', 'kt', 'Düğme ya da menüdeki seçenek telefonuna göre biraz farklı adlandırılmış olabilir; “Ana ekrana ekle” ya da “Uygulamayı yükle” ikisi de aynı işi yapar.'));
     }
     goster(plat);

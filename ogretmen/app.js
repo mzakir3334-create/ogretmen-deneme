@@ -1,11 +1,11 @@
-// portal/web/ogretmen – app.js – Sürüm 0.19.0 – 24.12.2026 – Hazırlayan: mindinanio
-// Öğretmen uygulaması. Kaynak: 0.18.11; arayüz aynıdır, okul bağımsız yapıldı ve Ders talebi eklendi (0.19.0).
-// Öğretmen Ekranı — tasarım sürümü (Adım 6). Salt-okunur: sunucuya yalnız GET ile okuma isteği gider.
+// portal/web/ogretmen – app.js – Sürüm 0.20.0 – 24.12.2026 – Hazırlayan: mindinanio
+// Öğretmen uygulaması. Kaynak: 0.18.11; arayüz aynıdır, okul bağımsız yapıldı ve Ders talebi eklendi (0.19.0). 0.20.0: portal ucundan okuma, karekodla giriş.
+// Öğretmen Ekranı — tasarım sürümü (Adım 6). Salt-okunur: sunucuya yalnız okuma isteği gider.
 // Dinamik içerik innerHTML'e yalnız esc() ile temizlenerek girer; bağlantılar yalnız https kabul edilir.
 (function () {
   'use strict';
   var A = window.OGR_AYAR;
-  var APP_SURUM = '0.19.0'; // bu dosyanın kendi sürümü; config.js'teki SURUM ile eşleşmezse eski dosya kalmıştır
+  var APP_SURUM = '0.20.0'; // bu dosyanın kendi sürümü; config.js'teki SURUM ile eşleşmezse eski dosya kalmıştır
   var K = { okul: 'ogr_okul', kod: 'ogr_kod', cihaz: 'ogr_cihaz', onb: 'ogr_onbellek', tema: 'ogr_tema', ac: 'ogr_ac', fs: 'ogr_fs', gizle: 'ogr_gizle', notlar: 'ogr_notlar', gorulen: 'ogr_gorulen', acilis: 'ogr_acilis', gun: 'ogr_gun', son: 'ogr_son', isl: 'ogr_islendi', basla: 'ogr_basla', okudum: 'ogr_okudum', taslak: 'ogr_taslak', ipucu: 'ogr_ipucu', kd: 'ogr_kd' };
   var MESAJ = {
     okul: 'Okul kodu hatalı. Tekrar dene.',
@@ -74,8 +74,22 @@
   }
   function linkHTML(g) { return '<a class="dl" href="' + esc(g.href) + '" target="_blank" rel="noopener noreferrer"><span>Bağlantıyı aç</span><small>' + esc(g.alan) + '</small></a>'; }
 
-  // ---- ağ: yalnız GET, 15 sn zaman aşımı
+  // ---- ağ: 15 sn zaman aşımı. Portal ucunda bilgiler gövdede (POST) gider; eski okuma ucu yalnız GET bilir.
+  var ANAHTARLI = app_bagAnahtarli(A.BAG);
+  function kimlik() {
+    var okul = oku(K.okul), kod = oku(K.kod);
+    return okul && kod ? { okul: okul, kod: kod } : ANAHTARLI ? { ogretmen: A.BAG.kod, anahtar: A.BAG.anahtar } : null;
+  }
   function cagri(p) {
+    if (ANAHTARLI) {
+      p.islem = 'ogretmen'; if (p.kod && oku('ogr_jeton')) p.jeton = oku('ogr_jeton');
+      return Promise.race([app_bagUca(A.UC, p), new Promise(function (r, x) { setTimeout(x, 15000); })])
+        .then(function (j) {
+          if (!j || typeof j !== 'object') return { ok: false, hata: 'sunucu' };
+          if (j.jeton) { yaz('ogr_jeton', j.jeton); delete j.jeton; }
+          return j;
+        }, function () { return { ok: false, hata: 'ag' }; });
+    }
     var q = Object.keys(p).map(function (k) { return k + '=' + encodeURIComponent(p[k]); }).join('&');
     var ac = typeof AbortController === 'function' ? new AbortController() : null;
     var t = setTimeout(function () { if (ac) ac.abort(); }, 15000);
@@ -3277,7 +3291,8 @@
     if (t.closest('#fin')) { kapat(); return; }
     if ((b = t.closest('#forget'))) {
       if (b.getAttribute('data-onay') !== '1') { b.setAttribute('data-onay', '1'); b.textContent = 'Emin misin? Tekrar dokun'; return; }
-      sil(K.okul); sil(K.kod); sil(K.onb); kapat(); TAB = 0; PS = 0; PR = 0; kilitGoster('okul');
+      sil(K.okul); sil(K.kod); sil(K.onb); sil('ogr_jeton'); if (ANAHTARLI) { app_bagSil(localStorage); location.reload(); return; }
+      kapat(); TAB = 0; PS = 0; PR = 0; kilitGoster('okul');
     }
   }
   $('sh').addEventListener('click', ayarTikla); $('t4').addEventListener('click', ayarTikla);
@@ -3333,7 +3348,7 @@
   var BILGI_PILOT = 'Bu uygulama, öğretmenlerimizin günlük işlerini kolaylaştırmak ve eğitim-öğretim ortamının kalitesine katkı sağlamak amacıyla hazırlanmış bir pilot uygulamadır. Kusursuzluk iddiası taşımaz; sade ve öğretmen dostu bir yardımcı olmayı hedefler. Henüz eksikleri var ve senin geri bildirimlerinle gelişmeye devam edecek. Hiçbir kâr amacı gütmez, ücretsizdir ve yalnızca okulumuzun öğretmenleri için hazırlanmıştır.';
   var BILGI_PILOT2 = 'Karşılaştığın sorunları ve önerilerini Ayarlar › Tanılama › Sorun bildir bölümünden iletebilirsin.';
   var BILGI_MADDE = [
-    'Yalnızca okul yönetiminin yayımladığı bilgiler gösterilir: ad-soyad, ders programı, nöbet ve görevlendirmeler, duyurular. Bu bilgiler okulun kendi Google hesabında tutulur ve okul kodu ile kişisel kodunla açılır.',
+    'Yalnızca okul yönetiminin yayımladığı bilgiler gösterilir: ad-soyad, ders programı, nöbet ve görevlendirmeler, duyurular. Bu bilgiler okulun kendi Google hesabında tutulur ve okul kodu ile kişisel kodunla ya da sana verilen karekodla açılır.',
     'Kodların sunucuda düz metin olarak değil, geri döndürülemeyen şifrelenmiş (karma) biçimde saklanır.',
     'Notların ve “işlendi” işaretlerin yalnızca bu telefonda saklanır; okul yönetimi dahil kimseye gönderilmez.',
     'Uygulamada reklam ya da üçüncü kişilere ait takip ve istatistik aracı bulunmaz. Bilgilerin üçüncü kişilerle paylaşılmaz.',
@@ -3354,7 +3369,7 @@
   // Açılış kapısı: (1) Başlarken kılavuzu (yalnız ilk kurulumda, tarayıcı modunda, bir kez), (2) bilgilendirme ve “Okudum” (bir kez). Sonra uygulama başlar.
   function kapiKapat() { var kp = $('kap'); kp.className = 'lock kap'; kp.textContent = ''; }
   function kapiGec(devam) {
-    var adim = [], girisli = !!(oku(K.okul) && oku(K.kod)), klv = window.OGR_KLV;
+    var adim = [], girisli = !!(oku(K.okul) && oku(K.kod)) || !!onbellek(), klv = window.OGR_KLV;
     if (klv && !girisli && !oku(K.basla) && !klv.anaEkran()) adim.push('klv');
     var ok = okudumKaydi(); if (!ok || ok.s !== BILGI_SURUM) adim.push('bilgi');
     if (!adim.length) return devam();
@@ -3514,18 +3529,21 @@
   function sakinCiz() { if (yaziyor()) { CIZBEK = true; return; } CIZBEK = false; render(); }
   document.addEventListener('focusout', function () { if (CIZBEK) setTimeout(function () { if (CIZBEK && !kilit) sakinCiz(); }, 700); });
   function yenile(elle) {
-    var okul = oku(K.okul), kod = oku(K.kod);
-    if (!okul || !kod || durum.yenileniyor) return;
+    var kim = kimlik();
+    if (!kim || durum.yenileniyor) return;
+    kim.cihaz = cihazNo(); kim.s = APP_SURUM;
     durum.yenileniyor = true; if (elle) render();
     var yavasZ = setTimeout(function () { if (durum.yenileniyor && bayatMi(onbellek())) { durum.yavas = true; if (!kilit) sakinCiz(); } }, 4000);
-    cagri({ okul: okul, kod: kod, cihaz: cihazNo(), s: APP_SURUM }).then(function (j) {
+    cagri(kim).then(function (j) {
       durum.yenileniyor = false; durum.yavas = false; clearTimeout(yavasZ); sonYenileme = Date.now();
       if (j.ok && (j.yayinDurumu === 'acik' || j.yayinDurumu === 'durduruldu')) {
         var onceki = onbellek();
         if (!j.kisi && onceki && onceki.y && onceki.y.kisi) { j.kisi = onceki.y.kisi; j.okul = onceki.y.okul; }
         yaz(K.onb, JSON.stringify({ t: Date.now(), y: j })); durum.ag = 'ok';
       } else if (j.hata === 'giris') {
-        sil(K.okul); sil(K.kod); sil(K.onb); return kilitGoster('okul', '', MESAJ.gecersiz);
+        sil(K.okul); sil(K.kod); sil(K.onb); sil('ogr_jeton');
+        if (kim.kod && ANAHTARLI) return yenile(elle); // kod değişmiş olabilir, karekoddaki anahtar denenir
+        return kilitGoster('okul', '', MESAJ.gecersiz);
       } else if (j.hata === 'bekle') durum.ag = 'bekle'; else durum.ag = 'cevrimdisi';
       if (elle) render(); else sakinCiz();
     });
@@ -3586,7 +3604,7 @@
 
   // ================= BAŞLAT =================
   tercihUygula(); kzIndeks();
-  function basla() { if (oku(K.okul) && oku(K.kod)) { acilisUygula(); render(); yenile(false); setTimeout(kalicilikIste, 4000); } else kilitGoster('okul'); }
+  function basla() { if (kimlik()) { acilisUygula(); render(); yenile(false); setTimeout(kalicilikIste, 4000); } else kilitGoster('okul'); }
   if (A.UC) kapiGec(basla); else bagGoster();
   (function () { var s = document.getElementById('spl'); if (!s) return; var bekle = Math.max(0, 900 - (Date.now() - (window.__splT || Date.now()))); setTimeout(function () { s.classList.add('bit'); setTimeout(function () { if (s.parentNode) s.parentNode.removeChild(s); }, 700); }, bekle); })();
   // Ayar dosyası ile uygulama dosyası farklı sürümdeyse (önbellekte eski dosya kalmış): önbellek günde en çok bir kez temizlenip yeniden yüklenir.

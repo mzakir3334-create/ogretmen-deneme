@@ -1,10 +1,11 @@
-// portal/web/ogretmen – app_bag.js – Sürüm 0.1.0 – 24.12.2026 – Hazırlayan: mindinanio
+// portal/web/ogretmen – app_bag.js – Sürüm 0.2.0 – 24.12.2026 – Hazırlayan: mindinanio
 // Okul bağlantısı: uygulama bütün okullar için ortaktır, hangi okula bağlanacağını idarenin verdiği bağlantıdan (karekod) öğrenir.
 // Bağlantı: ogretmen/#u=<okuma ucu>&p=<portal ucu>&k=<öğretmen kodu>&a=<kişisel anahtar>&y=<enlem,boylam>
 //   u zorunlu; p, k, a yalnız Ders talebi için ve üçü birlikte; y isteğe bağlı (gün doğumu ekranı).
+// 0.2.0: u ile p aynıysa (portal ucu öğretmen okumasını da yapar) giriş karekoddaki anahtarla olur, kod istenmez (app_bagAnahtarli).
 // Parça (#…) sunucuya gitmez. Uç yalnız Google Apps Script adresi olabilir: sahte bağlantı kodları başka siteye yollayamaz.
 
-var APP_BAG_DEPO = 'ogr_bag', APP_BAG_GORULEN = 'ogr_bag_gorulen', APP_BAG_TALEP = 'ogr_talep';
+var APP_BAG_DEPO = 'ogr_bag', APP_BAG_GORULEN = 'ogr_bag_gorulen', APP_BAG_TALEP = 'ogr_talep', APP_BAG_CIKIS = 'ogr_bag_cikis';
 var APP_BAG_UC = /^https:\/\/script\.google\.com\/(?:a\/macros\/[\w.-]+|macros)\/s\/[\w-]+\/exec$/;
 
 function app_bagParca(metin) {
@@ -23,6 +24,9 @@ function app_bagParca(metin) {
   return b;
 }
 
+// Portal ucuyla anahtarlı giriş mümkün mü? Değilse eski okuma ucu: okul kodu ve kişisel kod.
+function app_bagAnahtarli(b) { return !!(b && b.portal && b.uc === b.portal); }
+
 function app_bagOku(depo, anahtar) {
   try { return JSON.parse(depo.getItem(anahtar || APP_BAG_DEPO)) || null; } catch (e) { return null; }
 }
@@ -31,15 +35,15 @@ function app_bagYaz(depo, anahtar, deger) {
   try { depo.setItem(anahtar, JSON.stringify(deger)); } catch (e) { /* depo yok */ }
 }
 
-// Yeni bağlantıyı kaydeder. Kayıtlı okuldan farklıysa sor() ile onay ister; okuma ucu değişirse eski okulun girişi silinir.
+// Yeni bağlantıyı kaydeder. Kayıtlı okuldan farklıysa sor() ile onay ister; okuma ucu ya da öğretmen değişirse eski giriş silinir.
 function app_bagKaydet(depo, b, sor) {
   var eski = app_bagOku(depo);
   if (eski && JSON.stringify(eski) === JSON.stringify(b)) return eski;
   if (eski && !sor()) return eski;
-  if (eski && eski.uc !== b.uc) {
-    ['ogr_okul', 'ogr_kod', 'ogr_onbellek'].forEach(function (k) { try { depo.removeItem(k); } catch (e) { /* depo yok */ } });
+  if (eski && (eski.uc !== b.uc || (app_bagAnahtarli(b) && eski.kod !== b.kod))) {
+    ['ogr_okul', 'ogr_kod', 'ogr_onbellek', 'ogr_jeton'].forEach(function (k) { try { depo.removeItem(k); } catch (e) { /* depo yok */ } });
   }
-  try { depo.removeItem(APP_BAG_TALEP); } catch (e) { /* depo yok */ }
+  [APP_BAG_TALEP, APP_BAG_CIKIS].forEach(function (k) { try { depo.removeItem(k); } catch (e) { /* depo yok */ } });
   app_bagYaz(depo, APP_BAG_DEPO, b);
   return b;
 }
@@ -48,6 +52,8 @@ function app_bagKaydet(depo, b, sor) {
 // gelir. Daha önce işlenmiş bağlantı bu yüzden atlanır: sonradan yenilenen anahtarı eskisi ezmez.
 function app_bagBaslat(konum, gecmis, depo, sor, adresKalsin) {
   var b = String(konum.hash || '').length > 1 ? app_bagParca(konum.hash) : null, sonuc = app_bagOku(depo);
+  // iPhone simgesi: bu cihazda bilerek kaldırılan bağlantı kendiliğinden geri gelmez.
+  if (b && adresKalsin && !sonuc && app_bagOku(depo, APP_BAG_CIKIS) === JSON.stringify(b)) return null;
   if (b) {
     var gorulen = app_bagOku(depo, APP_BAG_GORULEN) || [], iz = JSON.stringify(b);
     if (!sonuc || gorulen.indexOf(iz) < 0) {
@@ -57,6 +63,13 @@ function app_bagBaslat(konum, gecmis, depo, sor, adresKalsin) {
     if (!adresKalsin) { try { gecmis.replaceState(null, '', konum.pathname + konum.search); } catch (e) { /* eski tarayıcı */ } }
   }
   return sonuc;
+}
+
+// "Bu cihazdan çık": anahtarlı girişte bağlantı da silinir, yoksa uygulama kendiliğinden yeniden girerdi.
+function app_bagSil(depo) {
+  var b = app_bagOku(depo);
+  if (b) app_bagYaz(depo, APP_BAG_CIKIS, JSON.stringify(b));
+  [APP_BAG_DEPO, APP_BAG_TALEP].forEach(function (k) { try { depo.removeItem(k); } catch (e) { /* depo yok */ } });
 }
 
 function app_bagTalepAdres(b) {
@@ -82,5 +95,6 @@ function app_bagUca(url, govde) {
 
 if (typeof module !== 'undefined') {
   module.exports = { app_bagParca: app_bagParca, app_bagOku: app_bagOku, app_bagKaydet: app_bagKaydet, app_bagBaslat: app_bagBaslat,
+    app_bagAnahtarli: app_bagAnahtarli, app_bagSil: app_bagSil,
     app_bagTalepAdres: app_bagTalepAdres, app_bagTalepSor: app_bagTalepSor };
 }
