@@ -1,4 +1,4 @@
-// portal/web/ogretmen – kilavuz.js – Sürüm 0.20.0 – 24.12.2026 – Hazırlayan: mindinanio
+// portal/web/ogretmen – kilavuz.js – Sürüm 0.21.0 – 24.12.2026 – Hazırlayan: mindinanio
 // Ana ekrana ekleme kılavuzu.
 // Başlarken kılavuzu — hem uygulamada (ilk açılış ve Ayarlar) hem de tek başına sayfada (kilavuz.html) kullanılır.
 // Yalnız sabit metin içerir; dışarıdan veri almaz, ağ isteği yapmaz.

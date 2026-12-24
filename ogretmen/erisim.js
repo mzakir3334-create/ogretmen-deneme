@@ -1,4 +1,4 @@
-// portal/web/ogretmen – erisim.js – Sürüm 0.20.0 – 24.12.2026 – Hazırlayan: mindinanio
+// portal/web/ogretmen – erisim.js – Sürüm 0.21.0 – 24.12.2026 – Hazırlayan: mindinanio
 // Erişilebilirlik katmanı.
 /* Erişilebilirlik katmanı (0.13.0): yalnız öznitelik (aria/role/tabindex) ekler.
    Görünümü ve uygulama mantığını değiştirmez. Sorun çıkarsa index.html'deki erisim.js satırını silmek yeterlidir. */

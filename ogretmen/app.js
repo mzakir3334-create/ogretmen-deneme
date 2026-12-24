@@ -1,11 +1,11 @@
-// portal/web/ogretmen – app.js – Sürüm 0.20.0 – 24.12.2026 – Hazırlayan: mindinanio
+// portal/web/ogretmen – app.js – Sürüm 0.21.0 – 24.12.2026 – Hazırlayan: mindinanio
 // Öğretmen uygulaması. Kaynak: 0.18.11; arayüz aynıdır, okul bağımsız yapıldı ve Ders talebi eklendi (0.19.0). 0.20.0: portal ucundan okuma, karekodla giriş.
 // Öğretmen Ekranı — tasarım sürümü (Adım 6). Salt-okunur: sunucuya yalnız okuma isteği gider.
 // Dinamik içerik innerHTML'e yalnız esc() ile temizlenerek girer; bağlantılar yalnız https kabul edilir.
 (function () {
   'use strict';
   var A = window.OGR_AYAR;
-  var APP_SURUM = '0.20.0'; // bu dosyanın kendi sürümü; config.js'teki SURUM ile eşleşmezse eski dosya kalmıştır
+  var APP_SURUM = '0.21.0'; // bu dosyanın kendi sürümü; config.js'teki SURUM ile eşleşmezse eski dosya kalmıştır
   var K = { okul: 'ogr_okul', kod: 'ogr_kod', cihaz: 'ogr_cihaz', onb: 'ogr_onbellek', tema: 'ogr_tema', ac: 'ogr_ac', fs: 'ogr_fs', gizle: 'ogr_gizle', notlar: 'ogr_notlar', gorulen: 'ogr_gorulen', acilis: 'ogr_acilis', gun: 'ogr_gun', son: 'ogr_son', isl: 'ogr_islendi', basla: 'ogr_basla', okudum: 'ogr_okudum', taslak: 'ogr_taslak', ipucu: 'ogr_ipucu', kd: 'ogr_kd' };
   var MESAJ = {
     okul: 'Okul kodu hatalı. Tekrar dene.',
@@ -3175,7 +3175,9 @@
     if (!kod || kod.length > 40 || /[\s<>"']/.test(kod)) return null;
     var g = guvenliLink(d.url); if (!g) return null;
     var b = g.href.split('#')[0];
-    return b + (b.indexOf('?') < 0 ? '?' : '&') + 'k=' + encodeURIComponent(kod);
+    // Portalın kendi sayfasına kod # ile gider (adres parçası sunucuya yollanmaz); eski sayfaya eskisi gibi ?k=.
+    var ayrac = /\/tutanak\.html$/.test(b) ? '#' : b.indexOf('?') < 0 ? '?' : '&';
+    return b + ayrac + 'k=' + encodeURIComponent(kod);
   }
   function tutAc() {
     cekKapat();
