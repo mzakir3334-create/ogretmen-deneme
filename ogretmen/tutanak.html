@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- portal/web/ogretmen – tutanak.html – Sürüm 0.1.0 – 24.12.2026 – Hazırlayan: mindinanio -->
+<!-- portal/web/ogretmen – tutanak.html – Sürüm 0.2.0 – 25.12.2026 – Hazırlayan: mindinanio -->
 <html lang="tr"><head><meta charset="utf-8">
 <title>Tutanak Bildirimi</title>
 <meta name="referrer" content="no-referrer">
@@ -91,11 +91,10 @@ button.ik{background:#fff;color:var(--ac2);border:1px solid var(--kn);box-shadow
 </div></div>
 <main>
 <section id="ekGiris" class="cerceve">
-  <label for="kod">Öğretmen kodunuz</label>
-  <input id="kod" type="text" autocomplete="off" autocapitalize="characters" placeholder="XXXX-XXXX" inputmode="text">
-  <p class="not">Kodunuzu müdür yardımcısından alabilirsiniz.</p>
+  <p class="not" id="girisNot">Açılıyor…</p>
   <div id="girisHata"></div>
-  <button id="btnGiris" style="margin-top:12px;width:100%">Giriş</button>
+  <button id="btnGiris" class="gizli" style="margin-top:12px;width:100%">Yeniden dene</button>
+  <button type="button" id="btnGeri" class="ik gizli" style="margin-top:10px;width:100%">Uygulamaya dön</button>
 </section>
 
 <section id="ekForm" class="gizli">
@@ -180,7 +179,7 @@ button.ik{background:#fff;color:var(--ac2);border:1px solid var(--kn);box-shadow
       <li>Açıklamada öğrenci adı geçerse ad, soyad ve sınıf otomatik tamamlanır.</li>
       <li>Yanınızdaki nöbetçi öğretmeni seçin; tutanakta imza yeri açılır.</li>
       <li><b>Gönder</b>'e basın. Bildiriminiz müdür yardımcısına ulaşır.</li></ol>
-      <button type="button" class="ik" id="btnCikis" style="margin-top:10px">Çıkış yap (kodu unut)</button></div>
+      <button type="button" class="ik" id="btnUygulama" style="margin-top:10px">Uygulamaya dön</button></div>
   </div>
 </section>
 

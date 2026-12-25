@@ -1,11 +1,11 @@
-// portal/web/ogretmen – app.js – Sürüm 0.21.0 – 24.12.2026 – Hazırlayan: mindinanio
-// Öğretmen uygulaması. Kaynak: 0.18.11; arayüz aynıdır, okul bağımsız yapıldı ve Ders talebi eklendi (0.19.0). 0.20.0: portal ucundan okuma, karekodla giriş.
+// portal/web/ogretmen – app.js – Sürüm 0.26.0 – 25.12.2026 – Hazırlayan: mindinanio
+// Öğretmen uygulaması. Kaynak: 0.18.11; arayüz aynıdır, okul bağımsız yapıldı ve Ders talebi eklendi (0.19.0). 0.20.0: portal ucundan okuma, karekodla giriş. 0.22.0: Sınavlar (app_sinav.js). 0.24.0: Tutanak ayrı kod istemez, kişisel anahtarla açılır. 0.25.0: Veli bilgileri (app_veli.js). 0.26.0: ulaşılamıyor bildirimi, hatırlatma metni.
 // Öğretmen Ekranı — tasarım sürümü (Adım 6). Salt-okunur: sunucuya yalnız okuma isteği gider.
 // Dinamik içerik innerHTML'e yalnız esc() ile temizlenerek girer; bağlantılar yalnız https kabul edilir.
 (function () {
   'use strict';
   var A = window.OGR_AYAR;
-  var APP_SURUM = '0.21.0'; // bu dosyanın kendi sürümü; config.js'teki SURUM ile eşleşmezse eski dosya kalmıştır
+  var APP_SURUM = '0.26.0'; // bu dosyanın kendi sürümü; config.js'teki SURUM ile eşleşmezse eski dosya kalmıştır
   var K = { okul: 'ogr_okul', kod: 'ogr_kod', cihaz: 'ogr_cihaz', onb: 'ogr_onbellek', tema: 'ogr_tema', ac: 'ogr_ac', fs: 'ogr_fs', gizle: 'ogr_gizle', notlar: 'ogr_notlar', gorulen: 'ogr_gorulen', acilis: 'ogr_acilis', gun: 'ogr_gun', son: 'ogr_son', isl: 'ogr_islendi', basla: 'ogr_basla', okudum: 'ogr_okudum', taslak: 'ogr_taslak', ipucu: 'ogr_ipucu', kd: 'ogr_kd' };
   var MESAJ = {
     okul: 'Okul kodu hatalı. Tekrar dene.',
@@ -2740,6 +2740,9 @@
     if (t.closest('[data-gvay]')) { gvAyarAc(); return; }
     if (t.closest('[data-tut]')) { tutAc(); return; }
     if (t.closest('[data-talep]')) { talepAc(); return; }
+    if ((b = t.closest('[data-sinav]'))) { var sd = b.getAttribute('data-sinav'); if (sd === 'menu') cekKapat(); SINAV.tikla(sd); return; }
+    if ((b = t.closest('[data-anket]'))) { var ad = b.getAttribute('data-anket'); if (ad === 'menu') cekKapat(); ANKET.tikla(ad); return; }
+    if ((b = t.closest('[data-veli]'))) { var vad = b.getAttribute('data-veli'); if (vad === 'menu') cekKapat(); VELI.tikla(vad); return; }
     if (t.closest('[data-gvtm]')) { TAB = 0; PS = 0; PR = 0; WK = 0; $('scr').scrollTop = 0; render(); setTimeout(function () { var e = document.querySelector('[data-k=akis]'); if (e && e.scrollIntoView) e.scrollIntoView(true); }, 60); return; }
     if (t.closest('#tb')) { temaDegis(); return; }
     if (t.closest('#ob')) { cekAc(); return; }
@@ -3157,11 +3160,12 @@
     var kis = it('gor', 'Görevlerim', 4, 0, gv) + it('not', 'Notlarım', 1, 3);
     var tutBtn = '<button type="button" data-tut="1"><svg viewBox="0 0 24 24">' + IK.tut + '</svg>Tutanak</button>';
     var talepBtn = talepAcikMi() ? '<button type="button" data-talep="1"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4M9 15l2 2 4-4"/></svg>Ders talebi</button>' : '';
-    var okl = '<div class="cgr">OKUL</div>' + (okOk ? it('prg', 'Şube programları', 4, 2) + it('hes', 'Öğretmenler', 4, 3) : '') + it('sub', 'Şube öğretmenleri', 4, 4, !!subeVeri(y)) + tutBtn + talepBtn;
+    var okl = '<div class="cgr">OKUL</div>' + (okOk ? it('prg', 'Şube programları', 4, 2) + it('hes', 'Öğretmenler', 4, 3) : '') + it('sub', 'Şube öğretmenleri', 4, 4, !!subeVeri(y)) + tutBtn + SINAV.menu() + ANKET.menu() + VELI.menu() + talepBtn;
     return '<div class="cpr"><div class="av">' + esc(ilkHarfler(ad)) + '</div><b>' + esc(ad || 'Öğretmen') + '</b><span>' + esc((kim && kim.brans) || (y && y.okul) || '') + '</span></div>'
       + '<div class="clst"><div class="cgr">GÜNLÜK</div>' + gun + '<div class="cgr">KİŞİSEL</div>' + kis + okl + '<div class="cbt">' + it('ayr', 'Ayarlar', 4, 1) + it('hes', 'Hesap', 4, 1, true, 'hesap') + '</div></div>';
   }
-  // ---- Tutanak: öğretmenin kendi kodlu bağlantısını ayrı sayfada açar (kod panelden yayımlanır; yoksa açılmaz) ----
+  // ---- Tutanak: karekodla giren öğretmende uygulamanın kendi sayfası açılır (aynı kişisel anahtar, başka kod yok).
+  // Karekodsuz (kodla) girişte eskisi gibi panelden yayımlanan kodlu bağlantı kullanılır. ----
   function tutBildir(m, ad, fn) {
     var e = $('tutm');
     if (!e) { e = document.createElement('div'); e.id = 'tutm'; e.setAttribute('role', 'status'); e.setAttribute('aria-live', 'polite'); document.body.appendChild(e); }
@@ -3181,14 +3185,16 @@
   }
   function tutAc() {
     cekKapat();
-    var u = tutLink((CTX || baglam()).y);
-    if (!u) { tutBildir('Tutanak kodun henüz tanımlı değil. Okul yönetimine başvur.'); return; }
+    var kendi = !!(A.BAG && A.BAG.portal && A.BAG.anahtar), u = kendi ? 'tutanak.html' : tutLink((CTX || baglam()).y);
+    if (!u) { tutBildir('Tutanak için okul yönetiminden giriş karekodunu iste.'); return; }
     if (typeof navigator !== 'undefined' && navigator.onLine === false) { tutBildir('Tutanak sayfası için internet bağlantısı gerekir.'); return; }
+    // Ana ekran uygulamasında aynı pencerede açılır: iPhone yeni pencereye uygulamanın kaydını (anahtarı) vermez.
+    if (kendi && (navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches))) { location.href = u; return; }
     var w = null;
     try { w = window.open(u, '_blank'); } catch (e) {}
     if (w) { try { w.opener = null; } catch (e2) {} } else { tutBildir('Sayfa açılamadı. Açılır pencere engelini kontrol et.'); }
   }
-  function cekAc() { ipucuKapat(); var C = CTX || baglam(); $('cek').innerHTML = cekHTML(C); $('cek').classList.add('on'); $('cov').classList.add('on'); talepSor(); }
+  function cekAc() { ipucuKapat(); var C = CTX || baglam(); $('cek').innerHTML = cekHTML(C); $('cek').classList.add('on'); $('cov').classList.add('on'); talepSor(); SINAV.sor(); ANKET.sor(); VELI.sor(); }
   function cekKapat() { $('cek').classList.remove('on'); $('cov').classList.remove('on'); }
   (function () {
     var x0 = 0, y0 = 0, ce = $('cek');
@@ -3201,12 +3207,24 @@
   function talepAcikMi() { var b = A.BAG, t = okuJ(APP_BAG_TALEP, null); return !!(b && b.portal && t && t.acik); }
   function talepSor() {
     if (Date.now() - TALEP_SON < 60000) return; TALEP_SON = Date.now();
-    app_bagTalepSor(A.BAG, localStorage, app_bagUca, function (degisti) {
-      if (!degisti || !$('cek').classList.contains('on')) return;
-      var l = $('cek').querySelector('.clst'), k = l ? l.scrollTop : 0; $('cek').innerHTML = cekHTML(CTX || baglam());
-      l = $('cek').querySelector('.clst'); if (l) l.scrollTop = k;
-    });
+    app_bagTalepSor(A.BAG, localStorage, app_bagUca, function (degisti) { if (degisti) cekYenile(); });
   }
+  function cekYenile() {
+    if (!$('cek').classList.contains('on')) return;
+    var l = $('cek').querySelector('.clst'), k = l ? l.scrollTop : 0; $('cek').innerHTML = cekHTML(CTX || baglam());
+    l = $('cek').querySelector('.clst'); if (l) l.scrollTop = k;
+  }
+  // ---- 0.22.0: Sınavlar – takvim ve sınava girmeyen bildirimi (app_sinav.js) ----
+  var SINAV = app_sinavKur({ bag: function () { return A.BAG; }, dtGoster: dtGoster, dtAcik: function () { return DT.acik; },
+    govde: function () { return DT.acik ? $('dt').querySelector('.db') : null; }, esc: esc, bildir: tutBildir, menuYenile: cekYenile,
+    tarih: function (t) { return new Date(t + 'T12:00:00').toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', weekday: 'long' }); } });
+  // ---- 0.23.0: Anketler (app_anket.js) ----
+  var ANKET = app_anketKur({ bag: function () { return A.BAG; }, dtGoster: dtGoster, dtAcik: function () { return DT.acik; },
+    govde: function () { return DT.acik ? $('dt').querySelector('.db') : null; }, esc: esc, bildir: tutBildir, menuYenile: cekYenile,
+    tarih: function (t) { return new Date(t + 'T12:00:00').toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' }); } });
+  // ---- 0.25.0: Veli bilgileri (app_veli.js) ----
+  var VELI = app_veliKur({ bag: function () { return A.BAG; }, dtGoster: dtGoster, dtAcik: function () { return DT.acik; },
+    govde: function () { return DT.acik ? $('dt').querySelector('.db') : null; }, esc: esc, bildir: tutBildir, menuYenile: cekYenile });
   function talepAc() {
     cekKapat();
     if (navigator.onLine === false) { tutBildir('Ders talebi için internet bağlantısı gerekir.'); return; }

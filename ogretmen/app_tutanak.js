@@ -1,24 +1,20 @@
-// portal/web/ogretmen – app_tutanak.js – Sürüm 0.1.0 – 24.12.2026 – Hazırlayan: mindinanio
+// portal/web/ogretmen – app_tutanak.js – Sürüm 0.2.0 – 25.12.2026 – Hazırlayan: mindinanio
 // tutanak.html ekranı: eski telefon sayfasının betiği; sunucu çağrıları portal ucuna (işlem 'tutanak') gider.
+// 0.2.0: ayrı tutanak kodu yok; öğretmen uygulamadaki kişisel anahtarıyla tanınır.
 (function () {
-  var ILK_KOD = (/[#?&]k=([^&#]*)/.exec(location.hash + location.search) || ['', ''])[1].toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 20);
-  if (ILK_KOD) { try { history.replaceState(null, '', location.pathname); } catch (e) { /* eski tarayıcı */ } }
+  try { localStorage.removeItem('ogrKod'); localStorage.removeItem('ogrTutCihaz'); } catch (e) { /* eski tutanak kodu artık kullanılmaz */ }
   var YERLER = ['Sınıf','Koridor','Okul bahçesi','Kantin','Tuvalet','Spor salonu','Merdiven','Tören alanı','Servis aracı','Okul çevresi','Sosyal medya / çevrim içi','Diğer'];
   var $ = function (id) { return document.getElementById(id); };
   var ogretmenler = [], benim = '';
-  var kod = '', secilenOgrenci = null, fotolar = [], gonderimNo = '', zamanlayici = null, aramaSayac = 0, gonderiliyor = false, adSayac = 0, adZaman = null;
+  var girildi = false, secilenOgrenci = null, fotolar = [], gonderimNo = '', zamanlayici = null, aramaSayac = 0, gonderiliyor = false, adSayac = 0, adZaman = null;
 
   // Portal ucu uygulamanın telefonda kayıtlı okul bağlantısındadır (karekod); sayfa kendi başına adres taşımaz.
-  var bag = null, cihaz = '';
-  try {
-    bag = app_bagOku(localStorage);
-    cihaz = localStorage.getItem('ogrTutCihaz') || '';
-    if (!cihaz) { cihaz = 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); localStorage.setItem('ogrTutCihaz', cihaz); }
-  } catch (e) { /* depo yok */ }
+  var bag = null;
+  try { bag = app_bagOku(localStorage); } catch (e) { /* depo yok */ }
   function gs(fn) {
     var a = Array.prototype.slice.call(arguments, 1);
-    if (!bag || !bag.portal) return Promise.reject(new Error('Okul bağlantısı bulunamadı. Uygulamayı okulunuzun karekoduyla açın.'));
-    return app_bagUca(bag.portal, { islem: 'tutanak', fn: fn, args: a, cihaz: cihaz })
+    if (!bag || !bag.portal || !bag.anahtar) return Promise.reject(new Error('Okul bağlantısı bulunamadı. Uygulamayı okulunuzun karekoduyla açın.'));
+    return app_bagUca(bag.portal, { islem: 'tutanak', fn: fn, args: a, ogretmen: bag.kod, anahtar: bag.anahtar })
       .catch(function () { throw new Error('Sunucuya ulaşılamadı, internet bağlantınızı kontrol edin.'); })
       .then(function (y) { if (!y || !y.ok) throw new Error((y && y.hata) || 'Beklenmeyen yanıt'); return y.v; });
   }
@@ -37,13 +33,11 @@
   saatYaz(); setInterval(saatYaz, 20000);
   function hataYaz(yer, m) { $(yer).innerHTML = m ? '<div class="hata"></div>' : ''; if (m) $(yer).firstChild.textContent = m; }
   function yeniNo() { return 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
-  function saklaKod(k) { try { localStorage.setItem('ogrKod', k); } catch (e) { /* yok say */ } }
-  function okuKod() { try { return localStorage.getItem('ogrKod') || ''; } catch (e) { return ''; } }
 
-  function giris(k, sessiz) {
-    $('btnGiris').disabled = true; hataYaz('girisHata', '');
-    return gs('giris', k).then(function (d) {
-      kod = k; saklaKod(k); ogretmenler = d.ogretmenler || []; benim = d.ad;
+  function giris() {
+    $('btnGiris').classList.add('gizli'); $('btnGeri').classList.add('gizli'); $('girisNot').textContent = 'Açılıyor…'; hataYaz('girisHata', '');
+    return gs('giris').then(function (d) {
+      girildi = true; ogretmenler = d.ogretmenler || []; benim = d.ad;
       $('altBaslik').textContent = d.ad + (d.okul ? ' · ' + d.okul : '');
       YERLER.forEach(function (y) { var o = document.createElement('option'); o.value = y; o.textContent = y; $('yer').appendChild(o); });
       var grup = {}, etk = { a: 'Uyarma gerektirenler', b: 'Kınama gerektirenler', c: 'Okul değiştirme gerektirenler' };
@@ -53,8 +47,7 @@
       });
       $('tarih').max = d.bugun; $('tarih').value = d.bugun;
       yeniForm(); goster('ekForm'); sekme('pYeni'); gecmisYukle();
-    }).catch(function (e) { if (!sessiz) hataYaz('girisHata', e.message); else try { localStorage.removeItem('ogrKod'); } catch (x) {} })
-      .then(function () { $('btnGiris').disabled = false; });
+    }).catch(function (e) { $('girisNot').textContent = ''; hataYaz('girisHata', e.message); $('btnGiris').classList.remove('gizli'); $('btnGeri').classList.remove('gizli'); });
   }
 
   function yeniForm() {
@@ -90,7 +83,7 @@
     var ul = $(ulId);
     if (q.length < 2) { ul.classList.add('gizli'); return; }
     var sayac = ++aramaSayac;
-    gs('ara', kod, q).then(function (l) {
+    gs('ara', q).then(function (l) {
       if (sayac !== aramaSayac) return;
       ul.innerHTML = '';
       if (!l.length) { var li = document.createElement('li'); li.textContent = 'Öğrenci bulunamadı'; li.style.color = '#5c6b8a'; ul.appendChild(li); }
@@ -116,9 +109,9 @@
   function sinifYazi(s) { return s.sinif + (s.sube ? '/' + s.sube : ''); }
   function adTaraYap() {
     var metin = $('acik').value;
-    if (!kod || metin.trim().length < 5) return Promise.resolve();
+    if (!girildi || metin.trim().length < 5) return Promise.resolve();
     var sayac = ++adSayac;
-    return gs('adTara', kod, metin).then(function (l) {
+    return gs('adTara', metin).then(function (l) {
       if (sayac !== adSayac || $('acik').value !== metin) return;
       var kutu = $('adOnay'), belirsiz = [], yazilan = [];
       var ta = $('acik'), imlec = ta.selectionStart;
@@ -182,7 +175,7 @@
   }
 
   function gecmisYukle() {
-    gs('benimkiler', kod).then(function (l) {
+    gs('benimkiler').then(function (l) {
       var ul = $('gecmis'); ul.innerHTML = '';
       var bek = l.filter(function (x) { return x.durum === 'Gönderildi'; }).length; $('zilSay').textContent = String(bek); $('zil').classList.toggle('gizli', !bek);
       if (!l.length) { ul.innerHTML = '<li class="not">Henüz bildirim göndermediniz.</li>'; return; }
@@ -196,14 +189,13 @@
     }).catch(function () { $('gecmis').innerHTML = '<li class="not">Liste alınamadı.</li>'; });
   }
 
-  $('btnGiris').addEventListener('click', function () { giris($('kod').value.trim()); });
-  $('kod').addEventListener('keydown', function (e) { if (e.key === 'Enter') giris($('kod').value.trim()); });
+  $('btnGiris').addEventListener('click', giris);
   $('ara').addEventListener('input', function () { clearTimeout(zamanlayici); zamanlayici = setTimeout(function () { aramaYap('ara', 'sonuc', sec); }, 350); });
   $('ara2').addEventListener('input', function () { clearTimeout(zamanlayici); zamanlayici = setTimeout(function () { aramaYap('ara2', 'sonuc2', listedenSec); }, 350); });
   Array.prototype.forEach.call(document.querySelectorAll('.sekme'), function (a) { a.addEventListener('click', function (e) { e.preventDefault(); sekme(a.getAttribute('data-sekme')); }); });
   $('gecmisYenile').addEventListener('click', gecmisYukle);
   $('btnTemizle').addEventListener('click', function () { yeniForm(); });
-  $('btnCikis').addEventListener('click', function () { try { localStorage.removeItem('ogrKod'); } catch (e) { /* yok say */ } location.href = location.pathname; });
+  ['btnUygulama', 'btnGeri'].forEach(function (b) { $(b).addEventListener('click', function () { location.href = './'; }); });
   $('sDegis').addEventListener('click', function () { secilenOgrenci = null; $('secili').classList.add('gizli'); $('araKutu').classList.remove('gizli'); $('ara').value = ''; $('ara').focus(); });
   $('acik').addEventListener('input', function () { $('say').textContent = String($('acik').value.length); clearTimeout(adZaman); adZaman = setTimeout(adTaraYap, 1000); });
   $('acik').addEventListener('blur', function () { clearTimeout(adZaman); adTaraYap(); });
@@ -222,7 +214,7 @@
     if (!$('tarih').value) return hataYaz('formHata', 'Olay tarihini seçin.');
     if ($('acik').value.trim().length < 10) return hataYaz('formHata', 'Olay açıklamasını biraz daha ayrıntılı yazın.');
     gonderiliyor = true; $('btnGonder').disabled = true; $('gonEtk').textContent = 'Gönderiliyor…';
-    adTaraYap().then(function () { return gs('gonder', kod, {
+    adTaraYap().then(function () { return gs('gonder', {
       no: gonderimNo, ogrenciId: secilenOgrenci.id, tarih: $('tarih').value, yer: $('yer').value, maddeId: $('madde').value || null,
       aciklama: $('acik').value, ekImzalar: imzalariTopla(), fotograflar: fotolar.map(function (f) { return { base64: f.split(',')[1], mime: 'image/jpeg' }; })
     }); }).then(function () { goster('ekTamam'); })
@@ -230,6 +222,5 @@
       .then(function () { gonderiliyor = false; $('btnGonder').disabled = false; $('gonEtk').textContent = 'Gönder'; });
   });
 
-  var baslangic = ILK_KOD || okuKod();
-  if (baslangic) { $('kod').value = baslangic; giris(baslangic, !ILK_KOD); }
+  giris();
 })();

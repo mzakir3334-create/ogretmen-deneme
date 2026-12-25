@@ -1,4 +1,4 @@
-// portal/web/ogretmen – app_bag.js – Sürüm 0.2.0 – 24.12.2026 – Hazırlayan: mindinanio
+// portal/web/ogretmen – app_bag.js – Sürüm 0.5.0 – 25.12.2026 – Hazırlayan: mindinanio
 // Okul bağlantısı: uygulama bütün okullar için ortaktır, hangi okula bağlanacağını idarenin verdiği bağlantıdan (karekod) öğrenir.
 // Bağlantı: ogretmen/#u=<okuma ucu>&p=<portal ucu>&k=<öğretmen kodu>&a=<kişisel anahtar>&y=<enlem,boylam>
 //   u zorunlu; p, k, a yalnız Ders talebi için ve üçü birlikte; y isteğe bağlı (gün doğumu ekranı).
@@ -6,6 +6,10 @@
 // Parça (#…) sunucuya gitmez. Uç yalnız Google Apps Script adresi olabilir: sahte bağlantı kodları başka siteye yollayamaz.
 
 var APP_BAG_DEPO = 'ogr_bag', APP_BAG_GORULEN = 'ogr_bag_gorulen', APP_BAG_TALEP = 'ogr_talep', APP_BAG_CIKIS = 'ogr_bag_cikis';
+// 0.3.0: okul ya da öğretmen değişince ve çıkışta sınav takvimi ile işaretler de silinir.
+// 0.4.0: anket listesi de silinir.
+// 0.5.0: veli bilgileri menü işareti de silinir.
+var APP_BAG_SINAV = ['ogr_sinav', 'ogr_sinav_isaret', 'ogr_anket', 'ogr_veli'];
 var APP_BAG_UC = /^https:\/\/script\.google\.com\/(?:a\/macros\/[\w.-]+|macros)\/s\/[\w-]+\/exec$/;
 
 function app_bagParca(metin) {
@@ -43,7 +47,7 @@ function app_bagKaydet(depo, b, sor) {
   if (eski && (eski.uc !== b.uc || (app_bagAnahtarli(b) && eski.kod !== b.kod))) {
     ['ogr_okul', 'ogr_kod', 'ogr_onbellek', 'ogr_jeton'].forEach(function (k) { try { depo.removeItem(k); } catch (e) { /* depo yok */ } });
   }
-  [APP_BAG_TALEP, APP_BAG_CIKIS].forEach(function (k) { try { depo.removeItem(k); } catch (e) { /* depo yok */ } });
+  [APP_BAG_TALEP, APP_BAG_CIKIS].concat(APP_BAG_SINAV).forEach(function (k) { try { depo.removeItem(k); } catch (e) { /* depo yok */ } });
   app_bagYaz(depo, APP_BAG_DEPO, b);
   return b;
 }
@@ -69,7 +73,7 @@ function app_bagBaslat(konum, gecmis, depo, sor, adresKalsin) {
 function app_bagSil(depo) {
   var b = app_bagOku(depo);
   if (b) app_bagYaz(depo, APP_BAG_CIKIS, JSON.stringify(b));
-  [APP_BAG_DEPO, APP_BAG_TALEP].forEach(function (k) { try { depo.removeItem(k); } catch (e) { /* depo yok */ } });
+  [APP_BAG_DEPO, APP_BAG_TALEP].concat(APP_BAG_SINAV).forEach(function (k) { try { depo.removeItem(k); } catch (e) { /* depo yok */ } });
 }
 
 function app_bagTalepAdres(b) {
